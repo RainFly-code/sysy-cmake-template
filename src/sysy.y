@@ -1,10 +1,13 @@
+// Bison 在编译时会同时生成两个文件——sysy.tab.cpp（实现文件）和 sysy.tab.hpp（头文件）
+// 写在 %code requires 里的代码，会被 Bison 原封不动地放进 sysy.tab.hpp 头文件里
 %code requires{
     #include <memory>
     #include <string>
 }
 
+// 这里面的代码会被 Bison 原封不动地拷贝到 sysy.tab.cpp 文件的顶部
 %{
-
+    
 #include <iostream>
 #include <memory>
 #include <string>
@@ -12,7 +15,6 @@
 //声明lexer函数和错误处理函数
 int yylex();
 void yyerror(std::unique_ptr<std::string> &ast , const char *s);
-
 using namespace std;
 
 %}
