@@ -1,8 +1,8 @@
-#include <cassert>   // 提供assert断言宏，检查条件是否成立
-#include <cstdio>    // 提供C语言的文件操作函数
-#include <iostream>  // 提供C++的输入输出流
-#include <memory>    // 提供智能指针std::unique_ptr
-#include <string>    // 提供字符串类 std::string
+#include <cassert>  // 提供assert断言宏，检查条件是否成立
+#include <cstdio>   // 提供C语言的文件操作函数
+#include <fstream>
+#include <memory>  // 提供智能指针std::unique_ptr
+#include <string>  // 提供字符串类 std::string
 
 #include "ast.hpp"  // 引入自定义的 AST 节点定义
 
@@ -35,8 +35,11 @@ int main(int argc, const char *argv[]) {
   // !ret 就是检查 ret == 0，一旦有语法错误（ret != 0）就在这里停下来报错
   assert(!ret);
 
-  // 调用 Dump() 递归输出解析得到的 AST 结构
-  ast->Dump();
-  cout << endl;
+  // 当命令行参数指定为 -koopa 模式时，把解析出来的抽象语法树（AST）输出到一个文件里
+  if (string(mode) == "-koopa") {
+    ofstream out(output);
+    ast->Dump(out);
+    out.close();
+  }
   return 0;
 }

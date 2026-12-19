@@ -1,6 +1,7 @@
 #pragma once  // 放置头文件被重复包含
 #include <iostream>
 #include <memory>
+#include <ostream>
 #include <string>
 // AST是什么？AST 需要保留一些必要的语法结构. 或者换句话说, EBNF 长什么样, AST 就可以长什么样. AST
 // 保留了程序语法的结构.
@@ -16,7 +17,8 @@ class BaseAST {
   virtual ~BaseAST() = default;
   // 纯虚函数，允许子类根据自己的需要“重写”它的具体行为，const：承诺这个 Dump() 函数只读不写，
   // =0;：表示“基类自己不写实现，强制要求所有继承我的子类都必须自己实现一个 Dump()”
-  virtual void Dump() const = 0;
+  // 为了既能打印到屏幕、也能直接输出到 hello.koopa 文件 把 Dump() 的参数改成 std::ostream &os
+  virtual void Dump(std::ostream &os) const = 0;
 };
 
 // class 子类 : public
@@ -27,11 +29,7 @@ class CompUnitAST : public BaseAST {
   std::unique_ptr<BaseAST> func_def;
 
   // override C++11 提供的安全标签，意思是“我是在重写父类 BaseAST 里的虚函数 Dump()”
-  void Dump() const override {
-    std::cout << "CompUnitAST { ";
-    func_def->Dump();
-    std::cout << " }";
-  }
+  void Dump(std::ostream &os) const override { func_def->Dump(os); }
 };
 
 // FuncDef
@@ -41,12 +39,12 @@ class FuncDefAST : public BaseAST {
   std::string ident;
   std::unique_ptr<BaseAST> block;
 
-  void Dump() const override {
-    std::cout << "FuncDefAST { ";
-    func_type->Dump();
-    std::cout << ", " << ident << ", ";
-    block->Dump();
-    std::cout << " }";
+  void Dump(std::ostream &os) const override {
+    os << "fun @" << ident << "(): ";
+    func_type->Dump(os);
+    os << " {\n";
+    block->Dump(os);
+    os << "}\n";
   }
 };
 
@@ -55,7 +53,11 @@ class FuncTypeAST : public BaseAST {
  public:
   std::string type;
 
-  void Dump() const override { std::cout << "FuncTypeAST { " << type << " }"; }
+  void Dump(std::ostream &os) const override {
+    if (type == "int") {
+      os << "i32";
+    }
+  }
 };
 
 // Block
@@ -63,10 +65,9 @@ class BlockAST : public BaseAST {
  public:
   std::unique_ptr<BaseAST> stmt;
 
-  void Dump() const override {
-    std::cout << "BlockAST { ";
-    stmt->Dump();
-    std::cout << " }";
+  void Dump(std::ostream &os) const override {
+    os << "%entry:\n";
+    stmt->Dump(os);
   }
 };
 
@@ -75,5 +76,5 @@ class StmtAST : public BaseAST {
  public:
   int number;
 
-  void Dump() const override { std::cout << "StmtAST { " << number << " }"; }
+  void Dump(std::ostream &os) const override { os << "  ret " << number << "\n"; }
 };
