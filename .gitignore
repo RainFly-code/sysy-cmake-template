@@ -1,3 +1,13 @@
 *.DS_Store
-/build
-/debug
+
+# 构建与调试产物
+/build/
+/debug/
+*.koopa
+*.riscv
+
+# 本地编辑器与 clangd 配置/缓存
+/.vscode/
+/.clangd
+/.cache/
+/compile_commands.json
