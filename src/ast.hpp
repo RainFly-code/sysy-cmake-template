@@ -1,4 +1,5 @@
 #pragma once  // 放置头文件被重复包含
+#include <iostream>
 #include <memory>
 #include <string>
 // AST是什么？AST 需要保留一些必要的语法结构. 或者换句话说, EBNF 长什么样, AST 就可以长什么样. AST
@@ -13,6 +14,9 @@ class BaseAST {
   /*virtual，通过一个父类指针去销毁一个子类对象，如果基类的析构函数没有加 virtual，C++ 只会调用
    * BaseAST 的析构函数，加上 virtual 后，销毁时就会顺着继承链把子类里的成员也一并安全释放。*/
   virtual ~BaseAST() = default;
+  // 纯虚函数，允许子类根据自己的需要“重写”它的具体行为，const：承诺这个 Dump() 函数只读不写，
+  // =0;：表示“基类自己不写实现，强制要求所有继承我的子类都必须自己实现一个 Dump()”
+  virtual void Dump() const = 0;
 };
 
 // class 子类 : public
@@ -21,6 +25,13 @@ class BaseAST {
 class CompUnitAST : public BaseAST {
  public:
   std::unique_ptr<BaseAST> func_def;
+
+  // override C++11 提供的安全标签，意思是“我是在重写父类 BaseAST 里的虚函数 Dump()”
+  void Dump() const override {
+    std::cout << "CompUnitAST { ";
+    func_def->Dump();
+    std::cout << " }";
+  }
 };
 
 // FuncDef
@@ -29,22 +40,40 @@ class FuncDefAST : public BaseAST {
   std::unique_ptr<BaseAST> func_type;
   std::string ident;
   std::unique_ptr<BaseAST> block;
+
+  void Dump() const override {
+    std::cout << "FuncDefAST { ";
+    func_type->Dump();
+    std::cout << ", " << ident << ", ";
+    block->Dump();
+    std::cout << " }";
+  }
 };
 
 // FuncType
 class FuncTypeAST : public BaseAST {
  public:
   std::string type;
+
+  void Dump() const override { std::cout << "FuncTypeAST { " << type << " }"; }
 };
 
 // Block
 class BlockAST : public BaseAST {
  public:
   std::unique_ptr<BaseAST> stmt;
+
+  void Dump() const override {
+    std::cout << "BlockAST { ";
+    stmt->Dump();
+    std::cout << " }";
+  }
 };
 
 // Stmt
 class StmtAST : public BaseAST {
  public:
   int number;
+
+  void Dump() const override { std::cout << "StmtAST { " << number << " }"; }
 };
