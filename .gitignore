@@ -5,6 +5,7 @@
 /debug/
 *.koopa
 *.riscv
+*.S
 
 # 本地编辑器与 clangd 配置/缓存
 /.vscode/
