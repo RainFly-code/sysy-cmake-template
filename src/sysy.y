@@ -28,6 +28,7 @@ using namespace std;
 %union{
     std::string *str_val;
     int int_val;
+    char char_val; // 用来接收UnaryOp
     BaseAST *ast_val;
 }
 
@@ -38,8 +39,9 @@ using namespace std;
 %token <int_val> INT_CONST
 
 // 非终结符的类型定义
-%type <ast_val> FuncDef FuncType Block Stmt
+%type <ast_val> FuncDef FuncType Block Stmt Exp PrimaryExp UnaryExp
 %type <int_val> Number
+%type <char_val> UnaryOp
 
 %%
 
@@ -95,13 +97,54 @@ Block
     ;
 
 // 解析 return 语句
-// 新建 StmtAST 节点，Number（$2）已经是 int 类型，直接赋值给 ast->number，再将节点指针赋给 $$。
+// 新建 StmtAST 节点，更新number为expt，再将节点指针赋给 $$。
 Stmt
-    : RETURN Number ';'{
+    : RETURN Exp ';'{
         auto ast = new StmtAST();
-        ast->number = $2;
+        ast->exp = std::unique_ptr<BaseAST>($2);
         $$ = ast;
     }
+    ;
+
+Exp
+    : UnaryExp {
+        auto ast = new ExpAST();
+        ast->unary_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    ;
+
+PrimaryExp
+    : '(' Exp ')' {
+        auto ast = new PrimaryExpAST();
+        ast->exp = std::unique_ptr<BaseAST> ($2);
+        $$ = ast;
+    }
+    | Number {
+        auto ast = new PrimaryExpAST();
+        ast->number = $1;
+        $$ = ast;
+    }
+    ;
+
+UnaryExp
+    : PrimaryExp {
+        auto ast = new UnaryExpAST();
+        ast->primary_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    | UnaryOp UnaryExp {
+        auto ast = new UnaryExpAST();
+        ast->unary_op = $1;
+        ast->unary_exp = std::unique_ptr<BaseAST>($2);
+        $$ = ast;
+    }
+    ;
+
+UnaryOp
+    : '+' { $$ = '+'; }
+    | '-' { $$ = '-'; }
+    | '!' { $$ = '!'; }
     ;
 
 // 解析整数常量

@@ -71,10 +71,33 @@ class BlockAST : public BaseAST {
   }
 };
 
-// Stmt
+// Stmt ::= "return" Exp ";";
 class StmtAST : public BaseAST {
  public:
-  int number;
+  std::unique_ptr<BaseAST> exp;  // 以前是int number；现在改成指向ExpAST
+  void Dump(std::ostream &os) const override {}
+};
 
-  void Dump(std::ostream &os) const override { os << "  ret " << number << "\n"; }
+// Exp ::= UnaryExp;
+class ExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> unary_exp;
+  void Dump(std::ostream &os) const override { unary_exp->Dump(os); }
+};
+
+// PrimaryExp ::= "(" Exp ")" | Number;
+class PrimaryExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> exp;  // 分支1: 括号表达式
+  int number;                    // 分支2: 数字
+  void Dump(std::ostream &os) const override {}
+};
+
+// UnaryExp ::= PrimaryExp | UnaryOp UnaryExp;
+class UnaryExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> primary_exp;  // 分支1: PrimaryExp
+  char unary_op;                         // 分支2: '+', '-', '!'
+  std::unique_ptr<BaseAST> unary_exp;    // 分支2: UnaryExp
+  void Dump(std::ostream &os) const override {}
 };
