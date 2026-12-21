@@ -5,6 +5,7 @@
 #include <ostream>
 #include <sstream>  // 用来把 IR 文本先接到内存字符串里
 #include <string>   // 提供字符串类 std::string
+#include <unordered_map>
 
 #include "ast.hpp"  // 引入自定义的 AST 节点定义
 #include "koopa.h"  // libkoopa 的 C 接口头文件
@@ -21,6 +22,31 @@ void Visit(const koopa_raw_slice_t &slice, std::ostream &os);
 void Visit(const koopa_raw_function_t &func, std::ostream &os);
 void Visit(const koopa_raw_basic_block_t &bb, std::ostream &os);
 void Visit(const koopa_raw_value_t &value, std::ostream &os);
+
+// 记录每条指令的结果存在哪个寄存器里
+static std::unordered_map<koopa_raw_value_t, std::string> reg_map;
+static int reg_id = 0;
+
+// 分配一个临时寄存器
+std::string AllocReg() {
+  std::string reg = "t" + std::to_string(reg_id % 7);
+  reg_id++;
+  return reg;
+}
+
+// 辅助函数，把一个koopa_raw_value_t的值加载到指定的目标寄存器dst里
+void LoadValue(const koopa_raw_value_t &val, const std::string &dst, std::ostream &os) {
+  if (val->kind.tag == KOOPA_RVT_INTEGER) {
+    // 如果是整数常量，直接用li
+    os << "  li " << dst << ", " << val->kind.data.integer.value << "\n";
+  } else {
+    // 如果是前面指令算出来的临时变量，从reg_map里找它的寄存器，然后mv
+    std::string src_reg = reg_map.at(val);
+    if (src_reg != dst) {
+      os << "  mv " << dst << ", " << src_reg << "\n";
+    }
+  }
+}
 
 // 1.访问 raw progrma
 void Visit(const koopa_raw_program_t &program, std::ostream &os) {
@@ -77,13 +103,40 @@ void Visit(const koopa_raw_value_t &value, std::ostream &os) {
       // 处理return指令，返回值放在kind.data.ret.value里
       koopa_raw_value_t ret_value = kind.data.ret.value;
       if (ret_value != nullptr) {
-        // 当前返回值只有整数字面量
-        assert(ret_value->kind.tag == KOOPA_RVT_INTEGER);
-        int32_t int_val = ret_value->kind.data.integer.value;
-        os << " li a0, " << int_val << "\n";
+        // 无论是整数常量6，还是临时变量%1，统一加载到a0
+        LoadValue(ret_value, "a0", os);
       }
       os << "  ret\n";
       break;
+    }
+    case KOOPA_RVT_BINARY: {
+      const auto &binary = kind.data.binary;
+      // 1.分配一个寄存器用来存放这条指令的结果
+      std::string res_reg = AllocReg();
+      reg_map[value] = res_reg;
+
+      // 2.把左右操作数分别加载出来
+      // 为了不和寄存器冲突，临时借用或先load
+      std::string lhs_reg = "t5";
+      std::string rhs_reg = "t6";
+      LoadValue(binary.lhs, lhs_reg, os);
+      LoadValue(binary.rhs, rhs_reg, os);
+
+      // 3.根据运算符生成对应的RISC-V指令
+      switch (binary.op) {
+        case KOOPA_RBO_SUB: {
+          os << "  sub " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_EQ: {
+          os << "  xor " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          os << "  seqz " << res_reg << ", " << res_reg << "\n";
+          break;
+        }
+        default:
+          // 其他二元运算
+          assert(false);
+      }
     }
     case KOOPA_RVT_INTEGER: {
       // 整数常量通常被指令引用，不需要单独生成汇编
@@ -123,8 +176,7 @@ int main(int argc, const char *argv[]) {
   // 当命令行参数指定为 -koopa 模式时，把解析出来的抽象语法树（AST）输出到一个文件里
   if (std::string(mode) == "-koopa") {
     std::ofstream out(output);
-    ast->Dump(out);
-    out.close();
+    out << ir_str;
   } else if (std::string(mode) == "-riscv") {
     // 1.解析字符串str ，得到Koopa IR程序
     koopa_program_t progrma;  // libkoopa 解析出来的“内部对象”，C/C++ 不能直接遍历
