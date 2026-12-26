@@ -6,6 +6,8 @@
 *.koopa
 *.riscv
 *.S
+*.o
+/hello
 
 # 本地编辑器与 clangd 配置/缓存
 /.vscode/
