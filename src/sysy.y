@@ -34,12 +34,12 @@ using namespace std;
 
 // lexer 返回的所有 token 种类的声明
 // 注意 IDENT 和 INT_CONST 会返回 token 的值, 分别对str_val 和 int_val
-%token INT RETURN
+%token INT RETURN LE GE EQ NE LAND LOR
 %token <str_val> IDENT
 %token <int_val> INT_CONST
 
 // 非终结符的类型定义
-%type <ast_val> FuncDef FuncType Block Stmt Exp PrimaryExp UnaryExp AddExp MulExp
+%type <ast_val> FuncDef FuncType Block Stmt Exp PrimaryExp UnaryExp AddExp MulExp RelExp EqExp LAndExp LOrExp
 %type <int_val> Number
 %type <char_val> UnaryOp AddOp MulOp
 
@@ -106,10 +106,97 @@ Stmt
     }
     ;
 
+// Exp::= LOrExp;
 Exp
-    : AddExp {
+    : LOrExp {
         auto ast = new ExpAST();
+        ast->lor_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    ;
+
+LOrExp
+    : LAndExp {
+        auto ast = new LOrExpAST();
+        ast->land_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    | LOrExp LOR LAndExp {
+        auto ast = new LOrExpAST();
+        ast->lor_exp = std::unique_ptr<BaseAST>($1);
+        ast->land_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    ;
+
+LAndExp
+    : EqExp {
+        auto ast = new LAndExpAST();
+        ast->eq_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    | LAndExp LAND EqExp {
+        auto ast = new LAndExpAST();
+        ast->land_exp = std::unique_ptr<BaseAST>($1);
+        ast->eq_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    ;
+
+EqExp
+    : RelExp {
+        auto ast = new EqExpAST();
+        ast->rel_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    | EqExp EQ RelExp {
+        auto ast = new EqExpAST();
+        ast->eq_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = "==";
+        ast->rel_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    | EqExp NE RelExp {
+        auto ast = new EqExpAST();
+        ast->eq_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = "!=";
+        ast->rel_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    ;
+
+RelExp
+    : AddExp {
+        auto ast = new RelExpAST();
         ast->add_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    | RelExp '<' AddExp {
+        auto ast = new RelExpAST();
+        ast->rel_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = "<";
+        ast->add_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    | RelExp '>' AddExp {
+        auto ast = new RelExpAST();
+        ast->rel_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = ">";
+        ast->add_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    | RelExp LE AddExp {
+        auto ast = new RelExpAST();
+        ast->rel_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = "<=";
+        ast->add_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    | RelExp GE AddExp {
+        auto ast = new RelExpAST();
+        ast->rel_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = ">=";
+        ast->add_exp = std::unique_ptr<BaseAST>($3);
         $$ = ast;
     }
     ;

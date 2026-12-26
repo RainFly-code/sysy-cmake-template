@@ -95,8 +95,111 @@ class StmtAST : public BaseAST {
 // Exp ::= UnaryExp;
 class ExpAST : public BaseAST {
  public:
+  std::unique_ptr<BaseAST> lor_exp;
+  std::string Dump(std::ostream &os) const override { return lor_exp->Dump(os); }
+};
+
+// 逻辑或表达式
+// LOrExp ::= LAndExp | LOrExp "||" LAndExp
+class LOrExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> lor_exp;
+  std::unique_ptr<BaseAST> land_exp;
+  std::string Dump(std::ostream &os) const override {
+    if (lor_exp == nullptr) {
+      return land_exp->Dump(os);
+    } else {
+      std::string lhs = lor_exp->Dump(os);
+      std::string rhs = land_exp->Dump(os);
+      // Koopa IR 只支持按位与或, 而不支持逻辑与或，所以我们采用先做按位或
+      // 结果非0，就为1
+      std::string tmp = "%" + std::to_string(now_id++);
+      os << "  " << tmp << " = or " << lhs << ", " << rhs << "\n";
+      std::string res = "%" + std::to_string(now_id++);
+      os << " " << res << " = ne " << tmp << ", 0\n";
+      return res;
+    }
+    return "";
+  }
+};
+
+// 逻辑与表达式
+// LAndExp ::= EqExp | LAndExp "&&" EqExp
+class LAndExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> land_exp;
+  std::unique_ptr<BaseAST> eq_exp;
+  std::string Dump(std::ostream &os) const override {
+    if (land_exp == nullptr) {
+      return eq_exp->Dump(os);
+    } else {
+      std::string lhs = land_exp->Dump(os);
+      std::string rhs = eq_exp->Dump(os);
+      // 由于IR不支持逻辑与，所以先将lhs和rhs先转成0或1，0为0，非0为1
+      std::string lhs_bool = "%" + std::to_string(now_id++);
+      os << "  " << lhs_bool << " = ne " << lhs << ", 0\n";
+      std::string rhs_bool = "%" + std::to_string(now_id++);
+      os << "  " << rhs_bool << " = ne " << rhs << ", 0\n";
+      std::string res = "%" + std::to_string(now_id++);
+      os << "  " << res << " = and " << lhs_bool << ", " << rhs_bool << "\n";
+      return res;
+    }
+    return "";
+  }
+};
+
+// 相等性表达式
+// EqExp ::= RelExp | EqExp ("==" | "!=") RelExp
+class EqExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> eq_exp;
+  std::string op;  //== , !=
+  std::unique_ptr<BaseAST> rel_exp;
+  std::string Dump(std::ostream &os) const override {
+    if (eq_exp == nullptr) {
+      return rel_exp->Dump(os);
+    } else {
+      std::string lhs = eq_exp->Dump(os);
+      std::string rhs = rel_exp->Dump(os);
+      std::string res = "%" + std::to_string(now_id++);
+      if (op == "==") {
+        os << "  " << res << " = eq " << lhs << ", " << rhs << "\n";
+      } else if (op == "!=") {
+        os << "  " << res << " = ne " << lhs << ", " << rhs << "\n";
+      }
+      return res;
+    }
+    return "";
+  }
+};
+
+// 关系表达式
+// RelExp ::= AddExp | RelExp ("<" | ">" | "<=" | ">=") AddExp
+class RelExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> rel_exp;
   std::unique_ptr<BaseAST> add_exp;
-  std::string Dump(std::ostream &os) const override { return add_exp->Dump(os); }
+  std::string op;
+  std::string Dump(std::ostream &os) const override {
+    if (rel_exp == nullptr) {
+      return add_exp->Dump(os);
+    } else {
+      std::string lhs = rel_exp->Dump(os);
+      std::string rhs = add_exp->Dump(os);
+      std::string res = "%" + std::to_string(now_id++);
+      if (op == "<") {
+        os << "  " << res << " = lt " << lhs << ", " << rhs << "\n";
+      } else if (op == ">") {
+        os << "  " << res << " = gt " << lhs << ", " << rhs << "\n";
+      } else if (op == "<=") {
+        os << "  " << res << " = le " << lhs << ", " << rhs << "\n";
+      } else if (op == ">=") {
+        os << "  " << res << " = ge " << lhs << ", " << rhs << "\n";
+      }
+      return res;
+    }
+    return "";
+  }
 };
 
 // AddExp ::= MulExp | AddExp ("+" | "-") MulExp;

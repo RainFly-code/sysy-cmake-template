@@ -149,6 +149,39 @@ void Visit(const koopa_raw_value_t &value, std::ostream &os) {
           os << "  seqz " << res_reg << ", " << res_reg << "\n";
           break;
         }
+        case KOOPA_RBO_NOT_EQ: {
+          os << "  xor " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          os << "  snez " << res_reg << ", " << res_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_LT: {
+          os << "  slt " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_GT: {
+          os << "  slt " << res_reg << ", " << rhs_reg << ", " << lhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_LE: {
+          // RISC-V 硬件没有直接的 sle（小于等于）或
+          // sge（大于等于）指令，所以编译器用“取反”的办法来实现
+          os << "  sgt " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          os << "  seqz " << res_reg << ", " << res_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_GE: {
+          os << "  slt " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          os << "  seqz " << res_reg << ", " << res_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_AND: {
+          os << "  and " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_OR: {
+          os << "  or " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
         default:
           // 其他二元运算
           assert(false);
