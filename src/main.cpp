@@ -124,8 +124,24 @@ void Visit(const koopa_raw_value_t &value, std::ostream &os) {
 
       // 3.根据运算符生成对应的RISC-V指令
       switch (binary.op) {
+        case KOOPA_RBO_ADD: {
+          os << "  add  " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
         case KOOPA_RBO_SUB: {
           os << "  sub " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_MUL: {
+          os << "  mul " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_DIV: {
+          os << "  div " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
+          break;
+        }
+        case KOOPA_RBO_MOD: {
+          os << "  rem " << res_reg << ", " << lhs_reg << ", " << rhs_reg << "\n";
           break;
         }
         case KOOPA_RBO_EQ: {
@@ -137,6 +153,7 @@ void Visit(const koopa_raw_value_t &value, std::ostream &os) {
           // 其他二元运算
           assert(false);
       }
+      break;
     }
     case KOOPA_RVT_INTEGER: {
       // 整数常量通常被指令引用，不需要单独生成汇编

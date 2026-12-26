@@ -95,8 +95,59 @@ class StmtAST : public BaseAST {
 // Exp ::= UnaryExp;
 class ExpAST : public BaseAST {
  public:
+  std::unique_ptr<BaseAST> add_exp;
+  std::string Dump(std::ostream &os) const override { return add_exp->Dump(os); }
+};
+
+// AddExp ::= MulExp | AddExp ("+" | "-") MulExp;
+class AddExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> add_exp;  // 当时二元运算式非空
+  char op = '\0';
+  std::unique_ptr<BaseAST> mul_exp;
+  std::string Dump(std::ostream &os) const override {
+    if ((add_exp == nullptr)) {  // 等价于MulExp
+      return mul_exp->Dump(os);
+    } else {  // 对应于二元运算
+      std::string lhs = add_exp->Dump(os);
+      std::string rhs = mul_exp->Dump(os);
+      std::string res = "%" + std::to_string(now_id++);  // 计算的结果存放的位置
+      if (op == '+') {
+        os << "  " << res << " = add " << lhs << ", " << rhs << "\n";
+      } else if (op == '-') {
+        os << "  " << res << " = sub " << lhs << ", " << rhs << "\n";
+      }
+      return res;
+    }
+    return "";
+  }
+};
+
+// 乘除模表达式
+// MulExp ::= UnaryExp | MulExp ("*" | "/" | "%") UnaryExp;
+class MulExpAST : public BaseAST {
+ public:
+  std::unique_ptr<BaseAST> mul_exp;  // 二元运算式非空
+  char op = '\0';
   std::unique_ptr<BaseAST> unary_exp;
-  std::string Dump(std::ostream &os) const override { return unary_exp->Dump(os); }
+  std::string Dump(std::ostream &os) const override {
+    if (mul_exp == nullptr) {
+      return unary_exp->Dump(os);
+    } else {
+      std::string lhs = mul_exp->Dump(os);
+      std::string rhs = unary_exp->Dump(os);
+      std::string res = "%" + std::to_string(now_id++);
+      if (op == '*') {
+        os << "  " << res << " = mul " << lhs << ", " << rhs << "\n";
+      } else if (op == '/') {
+        os << "  " << res << " = div " << lhs << ", " << rhs << "\n";
+      } else if (op == '%') {
+        os << "  " << res << " = mod " << lhs << ", " << rhs << "\n";
+      }
+      return res;
+    }
+    return "";
+  }
 };
 
 // PrimaryExp ::= "(" Exp ")" | Number;

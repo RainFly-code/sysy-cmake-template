@@ -28,7 +28,7 @@ using namespace std;
 %union{
     std::string *str_val;
     int int_val;
-    char char_val; // 用来接收UnaryOp
+    char char_val; // 用来接收Op
     BaseAST *ast_val;
 }
 
@@ -39,9 +39,9 @@ using namespace std;
 %token <int_val> INT_CONST
 
 // 非终结符的类型定义
-%type <ast_val> FuncDef FuncType Block Stmt Exp PrimaryExp UnaryExp
+%type <ast_val> FuncDef FuncType Block Stmt Exp PrimaryExp UnaryExp AddExp MulExp
 %type <int_val> Number
-%type <char_val> UnaryOp
+%type <char_val> UnaryOp AddOp MulOp
 
 %%
 
@@ -107,24 +107,52 @@ Stmt
     ;
 
 Exp
-    : UnaryExp {
+    : AddExp {
         auto ast = new ExpAST();
-        ast->unary_exp = std::unique_ptr<BaseAST>($1);
+        ast->add_exp = std::unique_ptr<BaseAST>($1);
         $$ = ast;
     }
     ;
 
-PrimaryExp
-    : '(' Exp ')' {
-        auto ast = new PrimaryExpAST();
-        ast->exp = std::unique_ptr<BaseAST> ($2);
+AddExp
+    : MulExp {
+        auto ast = new AddExpAST();
+        ast->mul_exp = std::unique_ptr<BaseAST>($1);
         $$ = ast;
     }
-    | Number {
-        auto ast = new PrimaryExpAST();
-        ast->number = $1;
+    | AddExp AddOp MulExp {
+        auto ast = new AddExpAST();
+        ast->add_exp = unique_ptr<BaseAST>($1);
+        ast->op = $2;
+        ast->mul_exp = unique_ptr<BaseAST>($3);
         $$ = ast;
     }
+    ;
+
+AddOp
+    : '+' {$$ = '+';}
+    | '-' {$$ = '-';}
+    ;
+
+MulExp
+    : UnaryExp {
+        auto ast = new MulExpAST();
+        ast->unary_exp = std::unique_ptr<BaseAST>($1);
+        $$ = ast;
+    }
+    | MulExp MulOp UnaryExp {
+        auto ast = new MulExpAST();
+        ast->mul_exp = std::unique_ptr<BaseAST>($1);
+        ast->op = $2;
+        ast->unary_exp = std::unique_ptr<BaseAST>($3);
+        $$ = ast;
+    }
+    ;
+
+MulOp
+    : '*' { $$ = '*'; }
+    | '/' { $$ = '/'; }
+    | '%' { $$ = '%'; }
     ;
 
 UnaryExp
@@ -145,6 +173,19 @@ UnaryOp
     : '+' { $$ = '+'; }
     | '-' { $$ = '-'; }
     | '!' { $$ = '!'; }
+    ;
+
+PrimaryExp
+    : '(' Exp ')' {
+        auto ast = new PrimaryExpAST();
+        ast->exp = std::unique_ptr<BaseAST> ($2);
+        $$ = ast;
+    }
+    | Number {
+        auto ast = new PrimaryExpAST();
+        ast->number = $1;
+        $$ = ast;
+    }
     ;
 
 // 解析整数常量
